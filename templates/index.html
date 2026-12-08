@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nusa AI - Asisten Pintar Anda</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Custom scrollbar untuk kotak chat */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col">
+
+    <!-- Header / Navbar -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-xl shadow-md">
+                N
+            </div>
+            <div>
+                <h1 class="font-bold text-lg text-slate-900 leading-tight">Nusa AI</h1>
+                <p class="text-xs text-slate-500 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+                    Didukung oleh Gemini Flash
+                </p>
+            </div>
+        </div>
+        <button id="clear-btn" class="text-sm font-medium text-slate-600 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 px-3.5 py-2 rounded-lg transition-colors flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Reset Chat
+        </button>
+    </header>
+
+    <!-- Chat Container Area -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-4xl w-full mx-auto" id="chat-container">
+        <!-- Pesan Selamat Datang (Default jika kosong) -->
+        <div id="welcome-banner" class="text-center py-12 space-y-3">
+            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto text-2xl font-bold shadow-inner">
+                👋
+            </div>
+            <h2 class="text-xl font-bold text-slate-800">Halo! Saya Nusa AI</h2>
+            <p class="text-slate-500 max-w-md mx-auto text-sm">
+                Asisten virtual siap membantu Anda merangkum, menulis, mencari ide, atau menjawab berbagai pertanyaan. Ketik pesan Anda di bawah untuk mulai.
+            </p>
+        </div>
+    </main>
+
+    <!-- Input Area -->
+    <footer class="bg-white border-t border-slate-200 p-4 shadow-lg">
+        <form id="chat-form" class="max-w-4xl mx-auto flex items-center gap-3">
+            <input 
+                type="text" 
+                id="user-input" 
+                placeholder="Tulis pesan Anda ke Nusa AI..." 
+                autocomplete="off"
+                class="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+                required
+            >
+            <button 
+                type="submit" 
+                id="send-btn"
+                class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3.5 rounded-xl font-medium text-sm transition-all shadow-md shadow-indigo-100 flex items-center gap-2 disabled:opacity-50"
+            >
+                <span>Kirim</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+            </button>
+        </form>
+    </footer>
+
+    <!-- JavaScript untuk Interaksi Chat -->
+    <script>
+        const chatContainer = document.getElementById('chat-container');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const welcomeBanner = document.getElementById('welcome-banner');
+        const clearBtn = document.getElementById('clear-btn');
+
+        // Fungsi memuat riwayat chat dari server saat halaman dibuka
+        async function loadHistory() {
+            try {
+                const res = await fetch('/api/history');
+                const data = await res.json();
+                if (data.messages && data.messages.length > 0) {
+                    if (welcomeBanner) welcomeBanner.remove();
+                    data.messages.forEach(msg => {
+                        appendMessage(msg.role === 'user' ? 'user' : 'bot', msg.content);
+                    });
+                }
+            } catch (err) {
+                console.error("Gagal memuat riwayat:", err);
+            }
+        }
+
+        // Fungsi menambahkan gelembung chat ke layar
+        function appendMessage(sender, text) {
+            if (welcomeBanner && welcomeBanner.parentNode) {
+                welcomeBanner.remove();
+            }
+
+            const isUser = sender === 'user';
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex items-start gap-3 ${isUser ? 'justify-end' : 'justify-start'} mb-4`;
+
+            let avatarHtml = isUser 
+                ? `<div class="w-8 h-8 rounded-full bg-slate-700 text-white flex items-center justify-center text-xs font-semibold order-2">U</div>`
+                : `<div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center text-xs font-semibold shadow-sm">AI</div>`;
+
+            let bubbleClass = isUser
+                ? 'bg-indigo-600 text-white rounded-2xl rounded-tr-none px-4 py-3 text-sm max-w-lg shadow-sm whitespace-pre-wrap'
+                : 'bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-none px-4 py-3 text-sm max-w-lg shadow-sm whitespace-pre-wrap';
+
+            wrapper.innerHTML = `
+                <div class="${bubbleClass}">${escapeHtml(text)}</div>
+                ${avatarHtml}
+            `;
+
+            chatContainer.appendChild(wrapper);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Helper untuk keamanan teks (mencegah XSS sederhana)
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        // Event saat form disubmit (mengirim pesan)
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Tampilkan pesan user seketika
+            appendMessage('user', message);
+            userInput.value = '';
+            userInput.focus();
+            sendBtn.disabled = true;
+
+            // Tambahkan indikator loading / mengetik
+            const loadingId = 'loading-' + Date.now();
+            const loadingWrapper = document.createElement('div');
+            loadingWrapper.id = loadingId;
+            loadingWrapper.className = `flex items-start gap-3 justify-start mb-4`;
+            loadingWrapper.innerHTML = `
+                <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white flex items-center justify-center text-xs font-semibold shadow-sm">AI</div>
+                <div class="bg-white border border-slate-200 text-slate-500 rounded-2xl rounded-tl-none px-4 py-3 text-sm shadow-sm flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce"></span>
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:0.2s]"></span>
+                    <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:0.4s]"></span>
+                </div>
+            `;
+            chatContainer.appendChild(loadingWrapper);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+
+                const data = await response.json();
+                
+                // Hapus indikator loading
+                document.getElementById(loadingId).remove();
+
+                if (response.ok) {
+                    appendMessage('bot', data.reply);
+                } else {
+                    appendMessage('bot', 'Maaf, terjadi kesalahan: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                document.getElementById(loadingId).remove();
+                appendMessage('bot', 'Gagal terhubung ke server.');
+            } finally {
+                sendBtn.disabled = false;
+            }
+        });
+
+        // Event tombol reset/clear riwayat
+        clearBtn.addEventListener('click', async () => {
+            if (confirm('Apakah Anda yakin ingin menghapus seluruh riwayat percakapan?')) {
+                const res = await fetch('/api/clear', { method: 'POST' });
+                if (res.ok) {
+                    chatContainer.innerHTML = `
+                        <div id="welcome-banner" class="text-center py-12 space-y-3">
+                            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto text-2xl font-bold shadow-inner">
+                                👋
+                            </div>
+                            <h2 class="text-xl font-bold text-slate-800">Halo! Saya Nusa AI</h2>
+                            <p class="text-slate-500 max-w-md mx-auto text-sm">
+                                Riwayat telah dibersihkan. Silakan ajukan pertanyaan baru Anda di bawah.
+                            </p>
+                        </div>
+                    `;
+                }
+            }
+        });
+
+        // Load riwayat saat halaman pertama kali dimuat
+        loadHistory();
+    </script>
+</body>
+</html>
